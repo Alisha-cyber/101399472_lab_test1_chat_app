@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Login</title>
+</head>
+<body>
+  <h2>Login</h2>
+
+  <form id="loginForm">
+    <input id="username" placeholder="Username" required />
+    <br /><br />
+    <input id="password" type="password" placeholder="Password" required />
+    <br /><br />
+    <button type="submit">Login</button>
+  </form>
+
+  <p id="msg"></p>
+
+  <script>
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        document.getElementById("msg").innerText = data.message || "Login failed";
+        return;
+      }
+
+      // ✅ store session in localStorage (lab requirement)
+      localStorage.setItem("user", JSON.stringify(data.user));
+      window.location.href = "/view/chat.html";
+    });
+  </script>
+</body>
+</html>
+
+

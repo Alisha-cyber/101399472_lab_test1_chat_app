@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Chat</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    #chatBox {
+      height: 300px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      padding: 10px;
+      margin-top: 10px;
+      margin-bottom: 10px;
+    }
+
+    #chatBox p {
+      margin: 5px 0;
+    }
+
+    #typingIndicator {
+      font-style: italic;
+      color: gray;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Chat Page</h2>
+
+  <button onclick="logout()">Logout</button>
+
+  <hr>
+
+  <label>Select Room:</label>
+  <select id="roomSelect">
+    <option value="">-- Choose Room --</option>
+    <option value="devops">devops</option>
+    <option value="cloud">cloud computing</option>
+    <option value="covid19">covid19</option>
+    <option value="sports">sports</option>
+    <option value="nodeJS">nodeJS</option>
+  </select>
+
+  <button onclick="joinRoom()">Join Room</button>
+
+  <div id="chatBox"></div>
+
+  <div id="typingIndicator"></div>
+
+  <input id="messageInput" placeholder="Type message..." />
+  <button onclick="sendMessage()">Send</button>
+
+  <!-- Socket.io -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <script>
+    const socket = io();
+
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    if (!user) {
+      window.location.href = "/view/login.html";
+    }
+
+    let currentRoom = "";
+
+    function logout() {
+      localStorage.removeItem("user");
+      window.location.href = "/view/login.html";
+    }
+
+    function joinRoom() {
+      const room = document.getElementById("roomSelect").value;
+
+      if (!room) {
+        alert("Please select a room.");
+        return;
+      }
+
+      currentRoom = room;
+
+     
+     socket.emit("join_room", { room: currentRoom, username: user.username });
+
+     
+
+      document.getElementById("chatBox").innerHTML = "";
+      appendSystemMessage("Joined room: " + room);
+    }
+
+    function sendMessage() {
+      const messageInput = document.getElementById("messageInput");
+      const message = messageInput.value.trim();
+
+      if (!currentRoom) {
+        alert("Join a room first!");
+        return;
+      }
+
+      if (message === "") return;
+
+      socket.emit("send_message", {
+        room: currentRoom,
+        author: user.username,
+        message: message
+      });
+
+      messageInput.value = "";
+    }
+
+    function appendMessage(author, message) {
+      const chatBox = document.getElementById("chatBox");
+      const p = document.createElement("p");
+      p.innerText = author + ": " + message;
+      chatBox.appendChild(p);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function appendSystemMessage(message) {
+      const chatBox = document.getElementById("chatBox");
+      const p = document.createElement("p");
+      p.style.color = "gray";
+      p.innerText = message;
+      chatBox.appendChild(p);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    socket.on("receive_message", (data) => {
+      appendMessage(data.author, data.message);
+    });
+
+    // Typing indicator
+    const messageInput = document.getElementById("messageInput");
+
+    messageInput.addEventListener("input", () => {
+      if (!currentRoom) return;
+
+      socket.emit("typing", {
+        room: currentRoom,
+        author: user.username
+      });
+    });
+
+    socket.on("show_typing", (data) => {
+      const typingDiv = document.getElementById("typingIndicator");
+      typingDiv.innerText = data.author + " is typing...";
+
+      setTimeout(() => {
+        typingDiv.innerText = "";
+      }, 1000);
+    });
+
+    socket.on("room_history", (msgs) => {
+  document.getElementById("chatBox").innerHTML = "";
+  msgs.forEach((m) => {
+    appendMessage(m.from_user, m.message);
+  });
+});
+
+  </script>
+
+</body>
+</html>
+
+
